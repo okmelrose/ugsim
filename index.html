@@ -1,0 +1,669 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Underground Rapper Simulator: Functional Stats Edition</title>
+<style>
+  :root {
+    --bg: #0b0d0f;
+    --panel: #16181b;
+    --border: rgba(255, 255, 255, 0.08);
+    --accent: #ff4d7a;
+    --accent-hover: #e03e68;
+    --text-main: #e9eef6;
+    --text-muted: #9aa0a6;
+    --success: #4caf50;
+    --danger: #f44336;
+    --warn: #ff9800;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    height: 100%; margin: 0;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg); color: var(--text-main);
+    font-size: 14px;
+  }
+
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  
+  /* Layout */
+  .grid-cols { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 15px; }
+  @media (max-width: 800px) { .grid-cols { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    padding: 15px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    margin-bottom: 15px;
+    position: relative;
+  }
+
+  h2 { margin: 0 0 5px 0; font-size: 18px; font-weight: 600; letter-spacing: -0.5px; }
+  h3 { margin: 0 0 10px 0; font-size: 14px; text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.5px; }
+
+  /* Inputs & Buttons */
+  input[type="text"] {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    color: white;
+    padding: 10px;
+    border-radius: 6px;
+    width: 200px;
+    margin-right: 10px;
+  }
+
+  button {
+    background: var(--accent);
+    border: none;
+    padding: 10px 14px;
+    border-radius: 6px;
+    color: #fff;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.2s;
+    font-size: 13px;
+  }
+  button:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  
+  button.alt { background: transparent; border: 1px solid var(--border); color: var(--text-muted); }
+  button.alt:hover { border-color: var(--text-main); color: var(--text-main); }
+  button.danger { background: rgba(244, 67, 54, 0.1); color: var(--danger); border: 1px solid rgba(244, 67, 54, 0.3); }
+
+  /* UI Elements */
+  .stat-row {
+    display: flex; justify-content: space-between;
+    padding: 8px 10px;
+    background: rgba(255,255,255,0.02);
+    border-radius: 6px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .stat-row span:last-child { font-weight: bold; font-family: monospace; font-size: 14px; }
+  .stat-val { color: var(--accent); }
+
+  .action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
+
+  /* Log & Avatar Styles */
+  #log {
+    height: 450px; overflow-y: auto;
+    padding: 10px;
+    background: rgba(0,0,0,0.3);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .log-entry { 
+    display: flex; gap: 10px; 
+    margin-bottom: 8px; padding-bottom: 8px; 
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    align-items: center;
+  }
+  .log-avatar {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: #333;
+    object-fit: cover;
+    border: 1px solid rgba(255,255,255,0.2);
+    flex-shrink: 0;
+  }
+  .log-content { font-size: 13px; line-height: 1.4; }
+  .log-year { color: var(--accent); font-weight: bold; font-size: 11px; display: block; margin-bottom: 2px;}
+  .log-bad { color: var(--danger); }
+  .log-good { color: var(--success); }
+  .log-warn { color: var(--warn); }
+
+  /* Region Bars */
+  .bar-container { background: rgba(255,255,255,0.1); height: 6px; border-radius: 3px; margin-top: 4px; width: 100%; overflow: hidden;}
+  .bar-fill { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.5s ease-out; }
+  .region-row { margin-bottom: 12px; }
+  .region-meta { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 2px; }
+  
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  
+  <header class="panel" style="display:flex; justify-content:space-between; align-items:center;">
+    <div>
+      <h2>Underground Rapper Simulator</h2>
+      <div style="font-size:12px; color:var(--text-muted)">v3.0 &bull; Dynamic Stats &bull; Functional Regions</div>
+    </div>
+    <div id="setupControls">
+      <input type="text" id="customName" placeholder="Enter Your Rap Name" value="Lil Algo">
+      <button id="startBtn">Start Career</button>
+      <button class="alt" id="loadBtn">Load</button>
+    </div>
+    <div id="gameControls" class="hidden">
+        <button class="alt" onclick="saveGame()">Save</button>
+        <button class="danger" onclick="location.reload()">Quit</button>
+    </div>
+  </header>
+
+  <div id="gameUI" class="grid-cols hidden">
+    
+    <div class="col">
+      <div class="panel">
+        <h3>Artist Profile</h3>
+        <div style="text-align:center; margin-bottom:15px;">
+            <img id="playerAvatar" class="log-avatar" style="width:80px; height:80px; border: 2px solid var(--accent);" src="">
+        </div>
+        <div class="stat-row"><span>Alias</span><span id="uiName"></span></div>
+        <div class="stat-row"><span>Age</span><span id="uiAge"></span></div>
+        <div class="stat-row"><span>Cash</span><span id="uiMoney" style="color:var(--success)"></span></div>
+        <div class="stat-row"><span>Total Fans</span><span id="uiFans"></span></div>
+        
+        <div style="margin-top:15px; display:flex; gap:10px;">
+           <button id="btnNextYear" style="flex:1">Next Year</button>
+           <button class="alt" id="btnAuto" style="width:60px">Auto</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3>Actions</h3>
+        <div class="action-grid">
+          <button id="actAlbum">Drop Album</button>
+          <button id="actSingle">Drop Single</button>
+          <button id="actPractice" class="alt">Practice</button>
+          <button id="actCollab" class="alt">Collab</button>
+          <button id="actDiss" class="alt">Diss</button>
+          <button id="actTour" class="alt">Tour</button>
+        </div>
+        <div style="margin-top:10px; font-size:11px; color:var(--text-muted);">
+            * Practice improves stats.<br>
+            * Tours boost specific regions.
+        </div>
+      </div>
+      
+      <div class="panel">
+        <h3>Management</h3>
+        <div class="stat-row">
+            <span>Manager</span>
+            <span id="uiManager">None</span>
+        </div>
+        <button id="btnHireMgr" class="alt" style="width:100%; margin-top:5px;">Hire Manager ($500)</button>
+        <button id="btnSign" class="alt" style="width:100%; margin-top:5px;">Seek Label Deal</button>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h3>Skill Stats</h3>
+        <div class="stat-row"><span>Flow</span><span id="uiFlow" class="stat-val"></span></div>
+        <div class="stat-row"><span>Lyricism</span><span id="uiLyrics" class="stat-val"></span></div>
+        <div class="stat-row"><span>Delivery</span><span id="uiDelivery" class="stat-val"></span></div>
+        <div class="stat-row"><span>Connections</span><span id="uiConn"></span></div>
+        <hr style="border:0; border-top:1px solid var(--border); margin:10px 0;">
+        <div class="stat-row"><span>Reputation</span><span id="uiRep"></span></div>
+        <div class="stat-row"><span>Notoriety</span><span id="uiNotor"></span></div>
+      </div>
+
+      <div class="panel">
+        <h3>Fanbase Geography</h3>
+        <div id="regionStats"></div>
+      </div>
+
+      <div class="panel">
+        <h3>Beat Store</h3>
+        <div style="font-size:11px; color:var(--text-muted); margin-bottom:8px;">Better beats = Better albums.</div>
+        <div id="beatShop" class="action-grid"></div>
+        <div style="margin-top:10px; font-size:12px;">Owned Beats: <span id="uiBeatsCount">0</span></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel" style="height:100%; display:flex; flex-direction:column;">
+        <div style="display:flex; justify-content:space-between;">
+            <h3>Feed</h3>
+            <button class="alt" onclick="clearLog()" style="padding:2px 6px; font-size:10px;">Clear</button>
+        </div>
+        <div id="log"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/**
+ * UGRS v3.0 - Functional Stats & Geography
+ */
+
+// --- Data ---
+const NPC_ROSTER = [
+  "Boolymon", "Che", "Nettspend", "OsamaSon", "Nine Vicious", "Melrose", "Fakemink", "Feng", 
+  "Protect", "Lucki", "Kuru", "Lucy Bedroque", "Jane Remover", "Ksuuvi", "Xaviersobased", 
+  "2slimey", "Iayze!", "Autumn!", "Summrs", "Weiland", "Yung Lean", "Bladee", "Ken Carson", "Destroy Lonely"
+];
+
+const REGIONS = ["East Coast", "West Coast", "The South", "Midwest", "International"];
+
+const BEATS = [
+  { id: 'b1', name: 'Type Beat', cost: 100, quality: 1 },
+  { id: 'b2', name: 'Local Prod', cost: 300, quality: 3 },
+  { id: 'b3', name: 'Exclusive', cost: 800, quality: 6 },
+  { id: 'b4', name: 'Top Tier', cost: 2500, quality: 10 }
+];
+
+// Weighted Event Pool
+const EVENTS = [
+  { weight: 40, fn: (s) => ({ text: "Quiet year. You stayed lowkey.", skill: 0 }) },
+  { weight: 20, fn: (s) => ({ text: "A blog posted your snippet.", fans: 60, rep: 1 }) },
+  { weight: 15, fn: (s) => ({ text: "Open mic night went crazy.", fans: 100, cash: 150 }) },
+  { weight: 10, fn: (s) => ({ text: "Your SoundCloud got hacked but you recovered it.", notor: 1 }) },
+  { weight: 5,  fn: (s) => ({ text: "A TikTok using your sound went viral!", fans: 2500, notor: 2, cash: 600 }) },
+  { weight: 5,  fn: (s) => ({ text: "Minor beef on Twitter with a rando.", notor: 2, rep: -1 }) },
+  { weight: 3,  fn: (s) => ({ text: "Laptop crashed. Lost some project files.", cash: -150 }) },
+  { weight: 2,  fn: (s) => ({ text: "Invited to a major underground showcase.", rep: 5, conn: 2, fans: 600 }) }
+];
+
+// --- State ---
+let state = {
+  name: "",
+  age: 16,
+  year: 2024,
+  money: 0,
+  // Base stats start low so improvements are noticeable
+  stats: { flow: 1, lyrics: 1, delivery: 1, rep: 0, notor: 0, conn: 0 },
+  fans: {},
+  inventory: { beats: [] },
+  flags: { manager: false, label: null, albumStreak: 0 },
+  history: []
+};
+
+// --- Helpers ---
+
+function getAvatarUrl(name) {
+  return `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=random&color=fff&size=128&bold=true`;
+}
+
+function getRandomNPC() {
+    return NPC_ROSTER[Math.floor(Math.random() * NPC_ROSTER.length)];
+}
+
+function getTotalFans() {
+  return Object.values(state.fans).reduce((a, b) => a + b, 0);
+}
+
+// --- Core Engine ---
+
+function init() {
+  const shop = document.getElementById('beatShop');
+  BEATS.forEach(b => {
+    const btn = document.createElement('button');
+    btn.className = 'alt';
+    btn.innerHTML = `${b.name}<br><span style='font-size:10px'>$${b.cost} (+${b.quality}Q)</span>`;
+    btn.onclick = () => buyBeat(b);
+    shop.appendChild(btn);
+  });
+
+  // Listeners
+  document.getElementById('startBtn').addEventListener('click', newGame);
+  document.getElementById('loadBtn').addEventListener('click', loadGame);
+  document.getElementById('btnNextYear').addEventListener('click', nextYear);
+  document.getElementById('btnAuto').addEventListener('click', () => { for(let i=0; i<5; i++) nextYear(); });
+  
+  // Actions
+  document.getElementById('actAlbum').addEventListener('click', releaseAlbum);
+  document.getElementById('actSingle').addEventListener('click', releaseSingle);
+  document.getElementById('actPractice').addEventListener('click', practice);
+  document.getElementById('actCollab').addEventListener('click', collab);
+  document.getElementById('actDiss').addEventListener('click', dissTrack);
+  document.getElementById('actTour').addEventListener('click', goOnTour);
+  document.getElementById('btnHireMgr').addEventListener('click', hireManager);
+  document.getElementById('btnSign').addEventListener('click', signLabel);
+}
+
+function newGame() {
+  const nameInput = document.getElementById('customName').value.trim();
+  if(!nameInput) return alert("Please enter a name!");
+
+  state = {
+    name: nameInput,
+    age: 17,
+    year: 2024,
+    money: 250,
+    stats: { flow: 2, lyrics: 2, delivery: 2, rep: 5, notor: 0, conn: 0 },
+    fans: {},
+    inventory: { beats: [] },
+    flags: { manager: false, label: null, albumStreak: 0 },
+    history: []
+  };
+  
+  REGIONS.forEach(r => state.fans[r] = 0);
+  state.fans[REGIONS[0]] = 20; // Start with fans in East Coast
+
+  startGameUI();
+  log(state.name, "Career started. Use 'Practice' to improve skills.", "neutral");
+}
+
+function startGameUI() {
+  document.getElementById('setupControls').classList.add('hidden');
+  document.getElementById('gameControls').classList.remove('hidden');
+  document.getElementById('gameUI').classList.remove('hidden');
+  document.getElementById('playerAvatar').src = getAvatarUrl(state.name);
+  render();
+}
+
+// --- Logic Mechanics ---
+
+function nextYear() {
+  state.age++;
+  state.year++;
+  state.flags.albumStreak = Math.max(0, state.flags.albumStreak - 1);
+  
+  // Passive Income Logic
+  const totalFans = getTotalFans();
+  // 10 cents per fan is a rough estimate for indie streaming/merch
+  const passive = Math.floor((totalFans * 0.10) + (state.stats.rep * 10));
+  
+  let netIncome = passive;
+  if (state.flags.manager) {
+    const cut = Math.floor(passive * 0.15);
+    netIncome -= cut;
+  }
+  
+  state.money += netIncome;
+  
+  log(state.name, `Year ${state.year}: Earned $${netIncome} from streams/merch.`, "good");
+
+  triggerEvent();
+  render();
+}
+
+// Manual Practice Action
+function practice() {
+    // Costs a year? No, maybe just costs "Time" implicitly, but for simplicity let's say it costs nothing but doesn't generate income.
+    // Or we make it pass the year? Let's make it an action that passes the year to balance it.
+    
+    // Choose random stat to upgrade
+    const stats = ['flow', 'lyrics', 'delivery'];
+    const pick = stats[Math.floor(Math.random() * stats.length)];
+    
+    state.stats[pick]++;
+    
+    log(state.name, `You spent the year locking in. ${pick.charAt(0).toUpperCase() + pick.slice(1)} improved to ${state.stats[pick]}.`, "good");
+    nextYear(); // Practice consumes the year
+}
+
+function triggerEvent() {
+  const totalWeight = EVENTS.reduce((acc, e) => acc + e.weight, 0);
+  let random = Math.random() * totalWeight;
+  
+  for (const event of EVENTS) {
+    if (random < event.weight) {
+      const effect = event.fn(state);
+      if (effect.fans) distributeFans(effect.fans); // Random distribution
+      if (effect.cash) state.money += effect.cash;
+      if (effect.rep) state.stats.rep += effect.rep;
+      if (effect.notor) state.stats.notor += effect.notor;
+      if (effect.conn) state.stats.conn += effect.conn;
+      
+      log(state.name, effect.text, effect.cash < 0 ? "bad" : "neutral");
+      return;
+    }
+    random -= event.weight;
+  }
+}
+
+function releaseAlbum() {
+  if (state.money < 100) return log(state.name, "Need $100 for distribution fees.", "bad");
+  state.money -= 100;
+
+  // QUALITY CALCULATION (CRITICAL FOR STATS TO MATTER)
+  // Max base skills around 10-15 realistically. 
+  // Formula: (Skills Sum) + (Beat Quality * 2) + Random(1-5)
+  const skillSum = state.stats.flow + state.stats.lyrics + state.stats.delivery;
+  const bestBeat = state.inventory.beats.reduce((max, b) => Math.max(max, b.quality), 0);
+  const rng = Math.floor(Math.random() * 5) + 1;
+  
+  let quality = Math.floor(skillSum + (bestBeat * 2) + rng);
+  
+  // Penalty for spamming
+  if (state.flags.albumStreak > 1) {
+    quality = Math.floor(quality * 0.6);
+    log(state.name, "Oversaturation! Fans are bored. Quality penalized.", "bad");
+  }
+
+  // Fan Gain Calculation based on Quality
+  // Quality 10 = ~200 fans. Quality 30 = ~1000 fans.
+  const newFans = Math.floor(quality * 20 + (state.stats.rep * 10)); 
+  const sales = Math.floor(newFans * 0.5); // Initial sales burst
+  
+  state.money += sales;
+  state.stats.rep += Math.floor(quality / 8); // Rep grows slowly
+  state.flags.albumStreak++;
+  
+  // Distribute fans heavily to your biggest region, then spread
+  distributeFans(newFans);
+  
+  log(state.name, `Dropped Album. Quality: ${quality}. Sales: $${sales}. (+${newFans} Fans)`, "good");
+  render();
+}
+
+function releaseSingle() {
+    const quality = (state.stats.flow + state.stats.delivery) + Math.floor(Math.random()*5);
+    const newFans = Math.floor(quality * 5);
+    distributeFans(newFans);
+    state.stats.rep += 1;
+    log(state.name, `Dropped a single. Gained ${newFans} fans.`);
+    render();
+}
+
+function collab() {
+  if (state.money < 200 && state.stats.conn < 5) return log(state.name, "Can't afford feature ($200) or connections too low.", "bad");
+  if (state.stats.conn < 5) state.money -= 200;
+  
+  const partner = getRandomNPC();
+  // Collab gain based on YOUR stats + Random
+  const boost = Math.floor((state.stats.conn * 20) + 100 + Math.random() * 200);
+  
+  distributeFans(boost);
+  state.stats.conn++;
+  
+  log(partner, `Collab with ${partner} dropped. (+${boost} fans)`, "good");
+  render();
+}
+
+function dissTrack() {
+  const target = getRandomNPC();
+  // Success depends on Lyrics and Flow vs RNG
+  const skill = state.stats.flow + state.stats.lyrics;
+  const check = Math.random() * 20; 
+  
+  if (skill > check) {
+    state.stats.notor += 3;
+    const fanGain = 300 + (skill * 10);
+    distributeFans(fanGain);
+    log(target, `Diss track on ${target} went viral! Your bars were harder. (+${fanGain} fans)`, "good");
+  } else {
+    state.stats.rep -= 2;
+    state.stats.notor += 1;
+    // Lose fans in home region
+    const home = REGIONS[0];
+    state.fans[home] = Math.max(0, state.fans[home] - 50);
+    log(target, `You tried to diss ${target} but got embarrassed.`, "bad");
+  }
+  render();
+}
+
+function goOnTour() {
+  const fans = getTotalFans();
+  if (fans < 500) return log(state.name, "Need 500 fans to tour.", "warn");
+  const cost = 500;
+  if (state.money < cost) return log(state.name, "Need $500 to fund tour.", "warn");
+  state.money -= cost;
+  
+  // Select a specific region to tour
+  const targetRegion = REGIONS[Math.floor(Math.random() * REGIONS.length)];
+  
+  // Profit calculation
+  const profit = Math.floor(fans * 0.5) + Math.floor(Math.random() * 500);
+  
+  // Fan gain is HEAVILY biased toward target region
+  const fanGain = Math.floor(fans * 0.3) + 100;
+  
+  state.money += profit;
+  state.stats.rep += 2;
+  
+  // Custom distribution for tour: 80% to target region
+  const regionalGain = Math.floor(fanGain * 0.8);
+  const spreadGain = fanGain - regionalGain;
+  
+  state.fans[targetRegion] += regionalGain;
+  distributeFans(spreadGain); // Spread the rest
+  
+  log(state.name, `Toured the ${targetRegion}. It was lit! (+$${profit}, +${fanGain} fans)`, "good");
+  render();
+}
+
+function buyBeat(beat) {
+  if (state.money < beat.cost) return log(state.name, "Too broke.", "bad");
+  state.money -= beat.cost;
+  state.inventory.beats.push(beat);
+  log(state.name, `Purchased ${beat.name}. Album quality will increase.`, "good");
+  render();
+}
+
+function hireManager() {
+  if (state.flags.manager) return log(state.name, "Already have a manager.", "bad");
+  if (state.money < 500) return log(state.name, "Managers cost $500 upfront.", "bad");
+  state.money -= 500;
+  state.flags.manager = true;
+  state.stats.conn += 5;
+  log("Manager", "Hired a manager. Connections +5. They take 15% cut.", "neutral");
+  render();
+}
+
+function signLabel() {
+    if(state.flags.label) return log(state.name, "Already signed.");
+    const fans = getTotalFans();
+    if(fans < 1000) return log("Label Rep", "Labels aren't interested yet. Get 1k fans.", "neutral");
+    
+    const advance = fans * 3;
+    state.money += advance;
+    state.flags.label = "Major Label";
+    log("Label Rep", `Signed to Major Label! Got $${advance} advance.`, "good");
+    render();
+}
+
+// --- Distribution Logic ---
+
+/**
+ * Distributes fans. 
+ * If no specific bias is given, it naturally favors regions you already have fans in.
+ */
+function distributeFans(amount) {
+  for(let i=0; i<amount; i++) {
+    const regionKeys = Object.keys(state.fans);
+    let totalWeight = 0;
+    const weights = regionKeys.map(r => {
+        // +5 ensures even empty regions have a slight chance
+        const w = (state.fans[r] + 5); 
+        totalWeight += w;
+        return w;
+    });
+    
+    let r = Math.random() * totalWeight;
+    for(let j=0; j<regionKeys.length; j++) {
+        if(r < weights[j]) {
+            state.fans[regionKeys[j]]++;
+            break;
+        }
+        r -= weights[j];
+    }
+  }
+}
+
+// --- Logging & UI ---
+
+function log(actorName, msg, type="neutral") {
+  const logDiv = document.getElementById('log');
+  const entry = document.createElement('div');
+  entry.className = `log-entry`;
+  
+  const imgUrl = getAvatarUrl(actorName);
+  
+  entry.innerHTML = `
+    <img src="${imgUrl}" class="log-avatar" alt="${actorName}">
+    <div class="log-content">
+        <span class="log-year">[${state.year}] ${actorName}</span><br>
+        <span class="${type === 'good' ? 'log-good' : type === 'bad' ? 'log-bad' : type === 'warn' ? 'log-warn' : ''}">${msg}</span>
+    </div>
+  `;
+  
+  logDiv.prepend(entry);
+}
+
+function clearLog() {
+    document.getElementById('log').innerHTML = '';
+}
+
+function saveGame() {
+    localStorage.setItem('ugrs_save_v3', JSON.stringify(state));
+    log(state.name, "Game saved.");
+}
+
+function loadGame() {
+    const save = localStorage.getItem('ugrs_save_v3');
+    if(save) {
+        state = JSON.parse(save);
+        startGameUI();
+        log(state.name, "Save loaded.");
+    } else {
+        alert("No save found!");
+    }
+}
+
+function render() {
+  document.getElementById('uiName').textContent = state.name;
+  document.getElementById('uiAge').textContent = state.age;
+  document.getElementById('uiMoney').textContent = `$${state.money.toLocaleString()}`;
+  document.getElementById('uiFans').textContent = getTotalFans().toLocaleString();
+  document.getElementById('uiLabel').textContent = state.flags.label || "Independent";
+  
+  if(state.flags.manager) document.getElementById('uiManager').textContent = "Active (15% cut)";
+
+  // Render Stats
+  document.getElementById('uiFlow').textContent = state.stats.flow;
+  document.getElementById('uiLyrics').textContent = state.stats.lyrics;
+  document.getElementById('uiDelivery').textContent = state.stats.delivery;
+  document.getElementById('uiRep').textContent = state.stats.rep;
+  document.getElementById('uiNotor').textContent = state.stats.notor;
+  document.getElementById('uiConn').textContent = state.stats.conn;
+  document.getElementById('uiBeatsCount').textContent = state.inventory.beats.length;
+
+  // Render Regions
+  const regionDiv = document.getElementById('regionStats');
+  regionDiv.innerHTML = '';
+  const total = getTotalFans() || 1; 
+  
+  REGIONS.forEach(r => {
+    const count = state.fans[r];
+    const pct = Math.round((count / total) * 100);
+    
+    const row = document.createElement('div');
+    row.className = 'region-row';
+    row.innerHTML = `
+      <div class="region-meta">
+        <span>${r}</span>
+        <span>${count.toLocaleString()} (${pct}%)</span>
+      </div>
+      <div class="bar-container">
+        <div class="bar-fill" style="width:${pct}%"></div>
+      </div>
+    `;
+    regionDiv.appendChild(row);
+  });
+}
+
+init();
+
+</script>
+</body>
+</html>
